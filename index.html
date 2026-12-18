@@ -20,6 +20,10 @@
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 
     <script>
+        function toggleHeaderDrawer() {
+            const drawer = document.getElementById('header-actions-drawer');
+            if (drawer) drawer.classList.toggle('is-collapsed');
+}
         tailwind.config = {
             theme: {
                 extend: {
@@ -88,6 +92,18 @@
             transform: translateY(-2px);
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
         }
+        @media (max-width: 1023px) {
+        .header-compact-wrap {
+            padding-top: 6px !important;
+            padding-bottom: 6px !important;
+        }
+        .header-subtitle {
+            display: none;
+        }
+        .header-actions-drawer.is-collapsed {
+            display: none !important;
+        }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-sky-200 selection:text-sky-900">
@@ -97,107 +113,102 @@
 
     <!-- Top Header & Role Switcher -->
     <header class="bg-gradient-to-l from-slate-900 via-sky-950 to-slate-900 text-white shadow-lg sticky top-0 z-40 border-b border-sky-800/60">
-        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                
-                <!-- Brand & Live Clock -->
-                <div class="flex items-center justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shadow-inner">
-                            <i class="fa-solid fa-hospital-user text-2xl"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
-                                متابعة العيادات الخارجية مستشفى الشروق
-                                <span id="selected-date-badge" class="text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30 px-2.5 py-0.5 rounded-full">2026-12-17</span>
-                            </h1>
-                            <p class="text-xs text-slate-300 font-medium">لوحة التحكم اللحظية لحضور الأطباء وموقف الحجز</p>
-                        </div>
+        <div class="header-compact-wrap max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <!-- Brand -->
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
+                        <i class="fa-solid fa-hospital-user text-base sm:text-xl"></i>
                     </div>
-
-                    <!-- Live Clock Pill (Mobile & Desktop) -->
-                    <div class="flex items-center gap-2.5 bg-slate-800/80 border border-slate-700 px-3.5 py-1.5 rounded-xl shadow-inner">
-                        <i class="fa-regular fa-clock text-sky-400 animate-pulse"></i>
-                        <div class="text-left" dir="ltr">
-                            <div id="live-time" class="text-sm sm:text-base font-extrabold text-white leading-none font-mono">01:58:00 PM</div>
-                            <div id="live-date" class="text-[10px] text-slate-400 font-semibold mt-0.5 text-right">الأحد، 13 ديسمبر 2026</div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-sm sm:text-lg font-extrabold text-white truncate">
+                                عيادات الشروق
+                            </h1>
+                            <span id="selected-date-badge" class="hidden sm:inline-block text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-full shrink-0">2026-12-17</span>
                         </div>
+                        <p class="header-subtitle text-xs text-slate-300 font-medium truncate">متابعة العيادات الخارجية — لوحة التحكم اللحظية</p>
                     </div>
                 </div>
 
-                <!-- Role Switcher & Actions -->
-                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-800">
-                    
-                    <!-- Role Switcher Segmented Control -->
-                    <div class="bg-slate-800/90 p-1 rounded-xl border border-slate-700 flex items-center gap-1 shadow-inner w-full sm:w-auto justify-between sm:justify-start overflow-x-auto">
-                        <button id="btn-role-admin" onclick="switchRole('admin')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-sky-600 text-white shadow whitespace-nowrap">
-                            <i class="fa-solid fa-user-shield"></i>
-                            <span>إداري الحجز</span>
-                        </button>
-                        <button id="btn-role-nurse" onclick="switchRole('nurse')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white whitespace-nowrap">
-                            <i class="fa-solid fa-user-nurse"></i>
-                            <span>التمريض</span>
-                        </button>
-                        <button id="btn-role-supervisor" onclick="switchRole('supervisor')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white whitespace-nowrap">
-                            <i class="fa-solid fa-user-tie"></i>
-                            <span>المشرفين</span>
-                        </button>
+                <!-- Right Controls: Clock + Sync + Tools Toggle -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2 py-1 rounded-lg" dir="ltr">
+                        <i class="fa-regular fa-clock text-sky-400 text-xs"></i>
+                        <span id="live-time" class="text-[11px] sm:text-sm font-extrabold text-white font-mono leading-none">04:11 PM</span>
+                        <span id="live-date" class="hidden"></span>
                     </div>
 
-                    <!-- PIN Lock Toggle (Admin Only) -->
-                    <button id="btn-pin-settings" onclick="openPinModal()" title="إعدادات قفل وضع الإدارة" class="admin-only p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition">
-                        <i id="pin-lock-icon" class="fa-solid fa-lock-open text-amber-400"></i>
+                    <button id="btn-header-sync" onclick="syncNowWithSharePoint(false)" class="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-100 border border-sky-400/40 text-[11px] font-extrabold transition" title="مزامنة الآن">
+                        <i id="header-sync-icon" class="fa-solid fa-rotate text-xs"></i>
+                        <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
                     </button>
 
-                    <!-- Excel Import / Export & Add Clinic -->
-                    <div class="flex items-center gap-2">
-                        <label for="excel-upload" class="admin-only cursor-pointer flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition" title="استيراد ملف إكسيل أو CSV">
-                            <i class="fa-solid fa-file-excel"></i>
-                            <span class="hidden sm:inline">استيراد Excel</span>
-                        </label>
-                        <input type="file" id="excel-upload" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelImport(event)">
+                    <button type="button" onclick="toggleHeaderDrawer()" class="lg:hidden flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold transition" title="أدوات إضافية">
+                        <i class="fa-solid fa-sliders text-xs"></i>
+                    </button>
+                </div>
+            </div>
 
-                        <button onclick="exportToExcel()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition" title="تصدير تقرير اليوم إلى Excel">
-                            <i class="fa-solid fa-download text-sky-400"></i>
-                            <span class="hidden sm:inline">تصدير تقرير</span>
-                        </button>
+            <!-- Role Switcher + Collapsible Actions -->
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+                <div class="bg-slate-800/90 p-0.5 rounded-xl border border-slate-700 grid grid-cols-3 lg:flex items-center gap-1">
+                    <button id="btn-role-admin" onclick="switchRole('admin')" class="flex items-center justify-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition-all bg-sky-600 text-white shadow whitespace-nowrap">
+                        <i class="fa-solid fa-user-shield"></i>
+                        <span>إداري الحجز</span>
+                    </button>
+                    <button id="btn-role-nurse" onclick="switchRole('nurse')" class="flex items-center justify-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition-all text-slate-300 hover:text-white whitespace-nowrap">
+                        <i class="fa-solid fa-user-nurse"></i>
+                        <span>التمريض</span>
+                    </button>
+                    <button id="btn-role-supervisor" onclick="switchRole('supervisor')" class="flex items-center justify-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition-all text-slate-300 hover:text-white whitespace-nowrap">
+                        <i class="fa-solid fa-user-tie"></i>
+                        <span>المشرفين</span>
+                    </button>
+                </div>
 
-                        <button onclick="openClinicModal()" class="admin-only flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold shadow-md shadow-sky-500/20 transition">
+                <div id="header-actions-drawer" class="header-actions-drawer is-collapsed lg:!flex flex-wrap items-center gap-1.5">
+                    <button id="btn-pin-settings" onclick="openPinModal()" title="إعدادات قفل وضع الإدارة" class="admin-only p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition">
+                        <i id="pin-lock-icon" class="fa-solid fa-lock-open text-amber-400 text-xs"></i>
+                    </button>
+
+                    <label for="excel-upload" class="admin-only cursor-pointer flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>استيراد Excel</span>
+                    </label>
+                    <input type="file" id="excel-upload" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelImport(event)">
+
+                    <button onclick="exportToExcel()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition">
+                        <i class="fa-solid fa-download text-sky-400"></i>
+                        <span>تصدير</span>
+                    </button>
+
+                    <button onclick="openClinicModal()" class="admin-only flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold transition">
                         <i class="fa-solid fa-plus"></i>
                         <span>إضافة عيادة</span>
                     </button>
 
-                    <button onclick="openSharePointModal()" class="admin-only flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/45 text-indigo-200 border border-indigo-400/30 text-xs font-bold transition" title="إعدادات ربط ملف SharePoint">
+                    <button onclick="openSharePointModal()" class="admin-only flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/45 text-indigo-200 border border-indigo-400/30 text-xs font-bold transition">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <span class="hidden sm:inline">ربط SharePoint</span>
+                        <span>ربط الشيت</span>
                     </button>
 
-                    
-                    <button id="btn-clear-google-day" onclick="confirmClearGoogleSheetData()" class="admin-only flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/45 text-rose-200 border border-rose-400/40 text-xs font-extrabold transition" title="مسح جميع البيانات الحالية من الصفحة وشيت جوجل لبدء يوم جديد">
+                    <button id="btn-clear-google-day" onclick="confirmClearGoogleSheetData()" class="admin-only flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600/25 hover:bg-rose-600/45 text-rose-200 border border-rose-400/40 text-xs font-extrabold transition">
                         <i class="fa-solid fa-broom"></i>
-                        <span class="hidden sm:inline">مسح لبدء يوم جديد</span>
-                    </button>
-
-                    <button id="btn-header-sync" onclick="syncNowWithSharePoint(false)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 text-sky-100 border border-sky-400/40 text-xs font-extrabold transition" title="مزامنة الآن مع شيت الإكسيل / SharePoint">
-                        <i id="header-sync-icon" class="fa-solid fa-rotate"></i>
-                        <span>مزامنة</span>
-                        <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+                        <span>مسح ليوم جديد</span>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Nurse Mode Banner -->
-        <div id="nurse-banner" class="hidden bg-teal-600 text-white px-4 py-1.5 text-center text-xs sm:text-sm font-bold shadow-inner flex items-center justify-center gap-2">
-            <i class="fa-solid fa-user-nurse"></i>
-            <span>وضع التمريض — يمكنك تحديث أعداد الحالات (الإجمالي / كشف / باقي) في أي وقت، أو إرسال «طلب وقف الحجز»</span>
+        <!-- Banners -->
+        <div id="nurse-banner" class="hidden bg-teal-600 text-white px-3 py-1 text-center text-[11px] sm:text-xs font-bold truncate">
+            وضع التمريض — تحديث الأعداد أو إرسال «طلب وقف الحجز»
         </div>
-        <!-- Supervisor Mode Banner -->
-        <div id="supervisor-banner" class="hidden bg-indigo-700 text-white px-4 py-2 text-center text-xs sm:text-sm font-bold shadow-inner flex flex-wrap items-center justify-center gap-2">
-            <i class="fa-solid fa-user-tie"></i>
-            <span>وضع المشرفين — صلاحية وقف الحجز واستئناف الحجز لجميع العيادات</span>
-            <button type="button" onclick="quickFilter('stop_requests')" class="px-2.5 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shadow-sm">
-                طلبات وقف الحجز (<span id="supervisor-stop-req-count">0</span>)
+        <div id="supervisor-banner" class="hidden bg-indigo-700 text-white px-3 py-1 text-center text-[11px] sm:text-xs font-bold flex items-center justify-center gap-2">
+            <span>وضع المشرفين</span>
+            <button type="button" onclick="quickFilter('stop_requests')" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold">
+                طلبات الوقف (<span id="supervisor-stop-req-count">0</span>)
             </button>
         </div>
     </header>
