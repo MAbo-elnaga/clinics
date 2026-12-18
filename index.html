@@ -566,7 +566,7 @@
             </div>
             <div class="p-5 space-y-4">
                 <p id="pin-modal-desc" class="text-xs font-semibold text-slate-600 leading-relaxed">
-                    يمكنك تفعيل رمز PIN لمنع التعديل غير المصرح به عند ترك الشاشة لطاقم التمريض (الرمز الافتراضي: <span class="font-mono font-bold text-slate-900">1234</span>).
+                    يمكنك تفعيل رمز PIN لمنع التعديل غير المصرح به عند ترك الشاشة لطاقم التمريض (الرمز الافتراضي: <span class="font-mono font-bold text-slate-900">****</span>).
                 </p>
                 
                 <div id="pin-input-group">
@@ -580,7 +580,7 @@
 
                 <div id="pin-actions-config" class="flex flex-col gap-2">
                     <button onclick="togglePinLockState()" id="btn-toggle-pin-lock" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold transition">
-                        تفعيل قفل الرمز السري (1234)
+                        تفعيل قفل الرمز السري (****)
                     </button>
                     <button onclick="closePinModal()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">إغلاق</button>
                 </div>
@@ -2551,8 +2551,8 @@
         let currentRole = 'admin'; // 'admin' or 'nurse'
         let currentView = 'table'; // 'table' or 'cards'
         let pinLocked = false;
-        const ADMIN_PIN = '1234';
-        const SUPERVISOR_PIN = 'drtarek27';
+        const ADMIN_PIN = '2027';
+        const SUPERVISOR_PIN = 'Chg@27';
         let pinModalTargetRole = 'admin';
         let activeStopClinicId = null;
         let activeNurseReqClinicId = null;
@@ -3628,13 +3628,13 @@ async function syncNowWithSharePoint(silent = false) {
             document.getElementById('pin-modal-title').innerHTML = '<i class="fa-solid fa-shield-halved text-amber-400"></i> <span>إعدادات قفل وضع الإدارة</span>';
             document.getElementById('pin-modal-desc').innerHTML = pinLocked 
                 ? 'القفل مفعل حالياً. أدخل الرمز لإلغاء القفل:' 
-                : 'يمكنك تفعيل رمز PIN لمنع التعديل عند ترك الجهاز للممرضات (الرمز: <span class="font-mono font-bold text-slate-900">1234</span>):';
+                : 'يمكنك تفعيل رمز PIN لمنع التعديل عند ترك الجهاز للممرضات (الرمز: <span class="font-mono font-bold text-slate-900">****</span>):';
             document.getElementById('pin-code-input').value = '';
             document.getElementById('pin-actions-unlock').classList.add('hidden');
             document.getElementById('pin-actions-config').classList.remove('hidden');
             
             const toggleBtn = document.getElementById('btn-toggle-pin-lock');
-            toggleBtn.textContent = pinLocked ? 'إلغاء قفل الرمز السري' : 'تفعيل قفل الرمز السري (1234)';
+            toggleBtn.textContent = pinLocked ? 'إلغاء قفل الرمز السري' : 'تفعيل قفل الرمز السري (****)';
             toggleBtn.className = pinLocked 
                 ? 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition'
                 : 'w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold transition';
@@ -3675,7 +3675,7 @@ async function syncNowWithSharePoint(silent = false) {
                 closePinModal();
                 showToast('تم فتح وضع إداري الحجز بنجاح', 'success');
             } else {
-                showToast('الرمز السري غير صحيح! الرمز الافتراضي هو 1234', 'error');
+                showToast('الرمز السري غير صحيح!', 'error');
             }
         }
 
@@ -3683,14 +3683,14 @@ async function syncNowWithSharePoint(silent = false) {
             if (pinLocked) {
                 const val = document.getElementById('pin-code-input').value.trim();
                 if (val !== ADMIN_PIN) {
-                    showToast('أدخل الرمز السري الصحيح (1234) لإلغاء القفل', 'error');
+                    showToast('أدخل الرمز السري الصحيح (****) لإلغاء القفل', 'error');
                     return;
                 }
                 pinLocked = false;
                 showToast('تم إلغاء قفل الرمز السري', 'info');
             } else {
                 pinLocked = true;
-                showToast('تم تفعيل قفل الرمز السري (1234) لحماية وضع الإدارة', 'success');
+                showToast('تم تفعيل قفل الرمز السري (****) لحماية وضع الإدارة', 'success');
             }
             saveSettings();
             updateUIForRole();
