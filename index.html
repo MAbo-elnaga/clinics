@@ -20,10 +20,6 @@
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 
     <script>
-        function toggleHeaderDrawer() {
-            const drawer = document.getElementById('header-actions-drawer');
-            if (drawer) drawer.classList.toggle('is-collapsed');
-}
         tailwind.config = {
             theme: {
                 extend: {
@@ -92,17 +88,18 @@
             transform: translateY(-2px);
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
         }
+
         @media (max-width: 1023px) {
-        .header-compact-wrap {
-            padding-top: 6px !important;
-            padding-bottom: 6px !important;
-        }
-        .header-subtitle {
-            display: none;
-        }
-        .header-actions-drawer.is-collapsed {
-            display: none !important;
-        }
+            .header-compact-wrap {
+                padding-top: 6px !important;
+                padding-bottom: 6px !important;
+            }
+            .header-subtitle {
+                display: none;
+            }
+            .header-actions-drawer.is-collapsed {
+                display: none !important;
+            }
         }
     </style>
 </head>
@@ -141,7 +138,11 @@
 
                     <button id="btn-header-sync" onclick="syncNowWithSharePoint(false)" class="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-100 border border-sky-400/40 text-[11px] font-extrabold transition" title="مزامنة الآن">
                         <i id="header-sync-icon" class="fa-solid fa-rotate text-xs"></i>
-                        <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+                        <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+                    </button>
+
+                    <button type="button" onclick="logoutCurrentUser()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-200 border border-rose-500/30 text-[11px] font-bold transition" title="تسجيل خروج">
+                        <i class="fa-solid fa-right-from-bracket text-xs"></i>
                     </button>
 
                     <button type="button" onclick="toggleHeaderDrawer()" class="lg:hidden flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold transition" title="أدوات إضافية">
@@ -188,11 +189,6 @@
                         <span>إضافة عيادة</span>
                     </button>
 
-                    <button onclick="openSharePointModal()" class="admin-only flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/45 text-indigo-200 border border-indigo-400/30 text-xs font-bold transition">
-                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <span>ربط الشيت</span>
-                    </button>
-
                     <button id="btn-clear-google-day" onclick="confirmClearGoogleSheetData()" class="admin-only flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600/25 hover:bg-rose-600/45 text-rose-200 border border-rose-400/40 text-xs font-extrabold transition">
                         <i class="fa-solid fa-broom"></i>
                         <span>مسح ليوم جديد</span>
@@ -201,10 +197,11 @@
             </div>
         </div>
 
-        <!-- Banners -->
+        <!-- Nurse Mode Banner -->
         <div id="nurse-banner" class="hidden bg-teal-600 text-white px-3 py-1 text-center text-[11px] sm:text-xs font-bold truncate">
             وضع التمريض — تحديث الأعداد أو إرسال «طلب وقف الحجز»
         </div>
+        <!-- Supervisor Mode Banner -->
         <div id="supervisor-banner" class="hidden bg-indigo-700 text-white px-3 py-1 text-center text-[11px] sm:text-xs font-bold flex items-center justify-center gap-2">
             <span>وضع المشرفين</span>
             <button type="button" onclick="quickFilter('stop_requests')" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold">
@@ -566,7 +563,7 @@
             </div>
             <div class="p-5 space-y-4">
                 <p id="pin-modal-desc" class="text-xs font-semibold text-slate-600 leading-relaxed">
-                    يمكنك تفعيل رمز PIN لمنع التعديل غير المصرح به عند ترك الشاشة لطاقم التمريض (الرمز الافتراضي: <span class="font-mono font-bold text-slate-900">****</span>).
+                    يمكنك تفعيل رمز PIN لمنع التعديل غير المصرح به عند ترك الشاشة لطاقم التمريض (الرمز الافتراضي: <span class="font-mono font-bold text-slate-900">1234</span>).
                 </p>
                 
                 <div id="pin-input-group">
@@ -580,7 +577,7 @@
 
                 <div id="pin-actions-config" class="flex flex-col gap-2">
                     <button onclick="togglePinLockState()" id="btn-toggle-pin-lock" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold transition">
-                        تفعيل قفل الرمز السري (****)
+                        تفعيل قفل الرمز السري (1234)
                     </button>
                     <button onclick="closePinModal()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">إغلاق</button>
                 </div>
@@ -690,36 +687,6 @@
             </form>
         </div>
     </div>
-
-    <!-- 6. SharePoint & Live Sync Settings Modal -->
-    <div id="sharepoint-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
-            <div class="bg-indigo-950 text-white px-5 py-3.5 flex items-center justify-between">
-                <h3 class="text-base font-extrabold flex items-center gap-2">
-                    <i class="fa-solid fa-cloud-arrow-up text-indigo-300"></i>
-                    <span>إعدادات الربط بـ Google Sheets والمزامنة الفورية</span>
-                </h3>
-                <button onclick="closeSharePointModal()" class="text-indigo-300 hover:text-white">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-            <form onsubmit="saveSharePointSettings(event)" class="p-5 space-y-4">
-                <div>
-                    <label class="block text-xs font-extrabold text-slate-700 mb-1">رابط شيت جوجل (Google Sheet URL)</label>
-                    <input type="url" id="sp-file-url" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-extrabold text-slate-700 mb-1">رابط المزامنة (Google Apps Script Web App URL) *</label>
-                    <input type="url" id="sp-sync-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none">
-                    <p class="text-[11px] text-slate-500 mt-1">عند إضافته، سيتم إرسال أي تعديل أو طلب وقف حجز وتحديث البيانات دورياً على الأجهزة.</p>
-                </div>
-
-                <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
-                    <div>
-                        <div class="text-xs font-extrabold text-slate-800">تفعيل المزامنة التلقائية</div>
-                        <div class="text-[11px] text-slate-500">جلب وإرسال التحديثات كل 10 ثوانٍ عند توفر الرابط</div>
-                    </div>
                     <input type="checkbox" id="sp-auto-sync" class="w-4 h-4 accent-indigo-600">
                 </div>
 
@@ -763,6 +730,62 @@
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Global Auth Modal (Cross-Device) -->
+    <div id="auth-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[80] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                <h3 id="auth-title" class="text-base font-extrabold">تسجيل الدخول — عيادات الشروق</h3>
+                <span class="text-[11px] bg-sky-500/20 text-sky-300 border border-sky-400/30 px-2.5 py-0.5 rounded-full font-bold">حساب موحّد</span>
+            </div>
+
+            <form id="auth-form" onsubmit="submitAuthForm(event)" class="p-5 space-y-3.5 text-right">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">الاسم / اسم المستخدم *</label>
+                    <input type="text" id="auth-username" required placeholder="مثال: أحمد محمود" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+
+                <div id="auth-role-wrap" class="hidden">
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">الدور الوظيفي *</label>
+                    <select id="auth-role" onchange="toggleAuthInviteField()" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-sky-500">
+                        <option value="nurse">التمريض</option>
+                        <option value="admin">إداري الحجز</option>
+                        <option value="supervisor">المشرفين</option>
+                    </select>
+                </div>
+
+                <div id="auth-invite-wrap" class="hidden">
+                    <label class="block text-xs font-extrabold text-amber-800 mb-1">كود اعتماد الإدارة / المشرف *</label>
+                    <input type="password" id="auth-invite-code" placeholder="أدخل كود الاعتماد" class="w-full px-3.5 py-2 bg-amber-50 border border-amber-300 rounded-xl text-sm font-mono outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">كلمة المرور *</label>
+                    <input type="password" id="auth-password" required minlength="4" placeholder="4 أحرف/أرقام على الأقل" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+
+                <div id="auth-confirm-wrap" class="hidden">
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">تأكيد كلمة المرور *</label>
+                    <input type="password" id="auth-password-confirm" minlength="4" placeholder="أعد كتابة كلمة المرور" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+
+                <p id="auth-error" class="hidden text-xs font-extrabold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+
+                <button type="submit" id="auth-submit-btn" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-extrabold shadow transition">
+                    دخول
+                </button>
+
+                <div class="flex items-center justify-between text-xs font-bold text-slate-500 pt-1">
+                    <button type="button" id="auth-toggle-mode" onclick="toggleAuthMode()" class="text-sky-700 hover:underline">
+                        أول مرة؟ إنشاء حساب جديد
+                    </button>
+                    <button type="button" onclick="logoutCurrentUser()" class="text-rose-600 hover:underline">
+                        تغيير الحساب
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -2551,15 +2574,19 @@
         let currentRole = 'admin'; // 'admin' or 'nurse'
         let currentView = 'table'; // 'table' or 'cards'
         let pinLocked = false;
-        const ADMIN_PIN = '2027';
-        const SUPERVISOR_PIN = 'Chg@27';
+        const ADMIN_PIN = '1234';
+        const SUPERVISOR_PIN = 'drtarek27';
         let pinModalTargetRole = 'admin';
         let activeStopClinicId = null;
         let activeNurseReqClinicId = null;
         let activeCountsClinicId = null;
+        const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbw0CPcIbqtw-Py1RyNnkpK8Q5Yk2SASwSGZKcEuAEIXATYfUklmifHMh05wxFEUIa03/exec';
+        const AUTH_SESSION_KEY = 'shorouk_clinics_session_v2';
+        let authMode = 'login';
+
         let sharePointConfig = {
             fileUrl: '',
-            syncUrl: '',
+            syncUrl: DEFAULT_SYNC_URL,
             autoSync: true,
             lastSyncAt: ''
         };
@@ -2725,7 +2752,8 @@
             const isStop = isStopReq || isStopped;
             const isEnded = eventType === 'clinic_ended';
             const title = customTitle || (isStopped ? 'تم وقف الحجز' : (isStopReq ? 'طلب وقف حجز' : (isEnded ? 'انتهاء عيادة' : 'بدء عيادة')));
-            const body = `التخصص: ${specialtyName} — د. ${doctorName}`;
+            const actor = (eventType === 'clinic_started' ? clinic.startedBy : (eventType === 'clinic_ended' ? clinic.endedBy : (eventType === 'stop_request' ? clinic.stopRequestedBy : clinic.lastActionBy))) || '';
+            const body = `التخصص: ${specialtyName} — د. ${doctorName}${actor ? ' (بواسطة: ' + actor + ')' : ''}`;
             const spokenPhrase = buildSpokenPhrase(eventType, doctorName, specialtyName);
 
             showToast(`${title}: ${body}`, isStop ? 'warning' : (isEnded ? 'info' : 'success'));
@@ -2910,6 +2938,7 @@
             if (sharePointConfig.syncUrl) {
                 pullLatestFromSheet(true);
             }
+            initAuthGate();
 
             // Update live durations for active clinics every 30 seconds
             setInterval(() => {
@@ -2941,7 +2970,13 @@
                     pinLocked = Boolean(settings.pinLocked);
                     currentView = settings.view || 'table';
                     if (settings.sharePoint) {
-                        sharePointConfig = { ...sharePointConfig, ...settings.sharePoint };
+                        sharePointConfig = {
+                            ...sharePointConfig,
+                            ...settings.sharePoint,
+                            fileUrl: '',
+                            syncUrl: DEFAULT_SYNC_URL,
+                            autoSync: true
+                        };
                     }
                 }
             } catch (e) {
@@ -3150,6 +3185,12 @@
                     remainingCount,
                     stopRequested: Boolean(row.stopRequested),
                     caseInquiryStatus: String(row.caseInquiryStatus || ''),
+                    startedBy: String(row.startedBy || ''),
+                    endedBy: String(row.endedBy || ''),
+                    stopRequestedBy: String(row.stopRequestedBy || ''),
+                    inquiryBy: String(row.inquiryBy || ''),
+                    lastActionBy: String(row.lastActionBy || ''),
+                    lastActionAt: String(row.lastActionAt || ''),
                     bookingStatus,
                     note: String(row.note ?? row['ملاحظات'] ?? '').trim(),
                     lastUpdated: remoteUpdated
@@ -3358,8 +3399,7 @@ async function syncNowWithSharePoint(silent = false) {
             if (isSyncingNow) return;
             if (!sharePointConfig.syncUrl) {
                 if (!silent) {
-                    openSharePointModal();
-                    showToast('ضع رابط المزامنة / Webhook الخاص بملف الإكسيل أولاً', 'info');
+                    showToast('تعذر الاتصال بالخادم حالياً', 'error');
                 }
                 return;
             }
@@ -3414,12 +3454,12 @@ async function syncNowWithSharePoint(silent = false) {
                             clinicChannel.postMessage({ type: 'state_update', clinics: clinics });
                         } catch (e) {}
                     }
-                    showToast(`تمت المزامنة مع شيت الإكسيل (${formatTime12Hour(sharePointConfig.lastSyncAt)})`, 'success');
+                    showToast(`تمت المزامنة بنجاح (${formatTime12Hour(sharePointConfig.lastSyncAt)})`, 'success');
                 }
             } catch (err) {
                 updateSyncBadgeUI('error');
                 if (!silent) {
-                    showToast('تعذر الاتصال برابط المزامنة (تأكد من تفعيل الرابط والسماح بالـ CORS)', 'error');
+                    showToast('تعذر الاتصال بالخادم حالياً، يرجى المحاولة لاحقاً', 'error');
                 }
             } finally {
                 isSyncingNow = false;
@@ -3547,7 +3587,47 @@ async function syncNowWithSharePoint(silent = false) {
         // ============================================================================
         // 5. ROLE-BASED ACCESS CONTROL (ADMIN vs NURSE) & PIN LOCK
         // ============================================================================
+                function getSessionAuth_() {
+            try {
+                return JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function applyRoleVisibility() {
+            const session = getSessionAuth_();
+            const allowedRole = (session && (session.allowedRole || session.role)) || currentRole;
+
+            const btnAdmin = document.getElementById('btn-role-admin');
+            const btnNurse = document.getElementById('btn-role-nurse');
+            const btnSupervisor = document.getElementById('btn-role-supervisor');
+            if (!btnAdmin || !btnNurse || !btnSupervisor) return;
+
+            if (allowedRole === 'supervisor') {
+                btnAdmin.classList.remove('hidden');
+                btnNurse.classList.remove('hidden');
+                btnSupervisor.classList.remove('hidden');
+            } else if (allowedRole === 'admin') {
+                btnAdmin.classList.remove('hidden');
+                btnNurse.classList.add('hidden');
+                btnSupervisor.classList.add('hidden');
+            } else {
+                btnAdmin.classList.add('hidden');
+                btnNurse.classList.remove('hidden');
+                btnSupervisor.classList.add('hidden');
+            }
+        }
+
         function switchRole(role) {
+            const session = getSessionAuth_();
+            const allowedRole = (session && (session.allowedRole || session.role)) || currentRole;
+
+            if (allowedRole !== 'supervisor' && role !== allowedRole) {
+                showToast('غير مسموح لك بالانتقال إلى هذه الخانة', 'error');
+                return;
+            }
+
             if (role === 'supervisor' && currentRole !== 'supervisor') {
                 pinModalTargetRole = 'supervisor';
                 document.getElementById('pin-modal-title').innerHTML = '<i class="fa-solid fa-user-tie text-indigo-300"></i> <span>كلمة سر المشرفين</span>';
@@ -3561,7 +3641,7 @@ async function syncNowWithSharePoint(silent = false) {
                 return;
             }
 
-            if (role === 'admin' && currentRole !== 'admin' && pinLocked) {
+            if (role === 'admin' && currentRole !== 'admin') {
                 pinModalTargetRole = 'admin';
                 document.getElementById('pin-modal-title').innerHTML = '<i class="fa-solid fa-lock text-amber-400"></i> <span>أدخل رمز إداري الحجز</span>';
                 document.getElementById('pin-modal-desc').textContent = 'وضع الإدارة محمي برمز سري. أدخل الرمز لتفعيل صلاحيات التعديل:';
@@ -3577,6 +3657,7 @@ async function syncNowWithSharePoint(silent = false) {
             currentRole = role;
             saveSettings();
             updateUIForRole();
+            applyRoleVisibility();
             renderAll();
 
             if (role === 'nurse') {
@@ -3622,19 +3703,20 @@ async function syncNowWithSharePoint(silent = false) {
                 nurseBanner.classList.remove('hidden');
                 adminElements.forEach(el => el.classList.add('hidden'));
             }
+            applyRoleVisibility();
         }
 
         function openPinModal() {
             document.getElementById('pin-modal-title').innerHTML = '<i class="fa-solid fa-shield-halved text-amber-400"></i> <span>إعدادات قفل وضع الإدارة</span>';
             document.getElementById('pin-modal-desc').innerHTML = pinLocked 
                 ? 'القفل مفعل حالياً. أدخل الرمز لإلغاء القفل:' 
-                : 'يمكنك تفعيل رمز PIN لمنع التعديل عند ترك الجهاز للممرضات (الرمز: <span class="font-mono font-bold text-slate-900">****</span>):';
+                : 'يمكنك تفعيل رمز PIN لمنع التعديل عند ترك الجهاز للممرضات (الرمز: <span class="font-mono font-bold text-slate-900">1234</span>):';
             document.getElementById('pin-code-input').value = '';
             document.getElementById('pin-actions-unlock').classList.add('hidden');
             document.getElementById('pin-actions-config').classList.remove('hidden');
             
             const toggleBtn = document.getElementById('btn-toggle-pin-lock');
-            toggleBtn.textContent = pinLocked ? 'إلغاء قفل الرمز السري' : 'تفعيل قفل الرمز السري (****)';
+            toggleBtn.textContent = pinLocked ? 'إلغاء قفل الرمز السري' : 'تفعيل قفل الرمز السري (1234)';
             toggleBtn.className = pinLocked 
                 ? 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition'
                 : 'w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold transition';
@@ -3675,7 +3757,7 @@ async function syncNowWithSharePoint(silent = false) {
                 closePinModal();
                 showToast('تم فتح وضع إداري الحجز بنجاح', 'success');
             } else {
-                showToast('الرمز السري غير صحيح!', 'error');
+                showToast('الرمز السري غير صحيح! الرمز الافتراضي هو 1234', 'error');
             }
         }
 
@@ -3683,14 +3765,14 @@ async function syncNowWithSharePoint(silent = false) {
             if (pinLocked) {
                 const val = document.getElementById('pin-code-input').value.trim();
                 if (val !== ADMIN_PIN) {
-                    showToast('أدخل الرمز السري الصحيح (****) لإلغاء القفل', 'error');
+                    showToast('أدخل الرمز السري الصحيح (1234) لإلغاء القفل', 'error');
                     return;
                 }
                 pinLocked = false;
                 showToast('تم إلغاء قفل الرمز السري', 'info');
             } else {
                 pinLocked = true;
-                showToast('تم تفعيل قفل الرمز السري (****) لحماية وضع الإدارة', 'success');
+                showToast('تم تفعيل قفل الرمز السري (1234) لحماية وضع الإدارة', 'success');
             }
             saveSettings();
             updateUIForRole();
@@ -3748,7 +3830,7 @@ async function syncNowWithSharePoint(silent = false) {
             clinic.remainingCount = remaining;
             touchClinic(clinic);
             clinic.stopRequested = true;
-            touchClinic(clinic);
+            recordAudit(clinic, 'stopRequestedBy');
             clinic.note = `طلب وقف من التمريض (إجمالي: ${total} | كشف: ${seen} | باقي: ${remaining})${extraNote ? ' - ' + extraNote : ''}`;
 
             saveClinics();
@@ -3861,6 +3943,7 @@ async function syncNowWithSharePoint(silent = false) {
             const nowTs = Date.now();
             clinic.caseInquiryStatus = 'pending';
             clinic.caseInquiryToken = String(nowTs);
+            recordAudit(clinic, 'inquiryBy');
             clinic.lastUpdated = nowTs;
             saveClinics();
             renderAll();
@@ -3903,6 +3986,7 @@ async function syncNowWithSharePoint(silent = false) {
 
             clinic.caseInquiryStatus = replyStatus; // 'has_cases' or 'no_cases'
             clinic.caseInquiryToken = '';
+            recordAudit(clinic);
             clinic.lastUpdated = Date.now();
             const k3 = `${canonicalClinicKey(clinic)}__${clinic.lastUpdated}`;
             window.__answeredInquiryKeys.add(k3);
@@ -3937,7 +4021,7 @@ async function syncNowWithSharePoint(silent = false) {
 
             const nowTime = getCurrentTimeHHMM();
             clinic.arrival = nowTime;
-            touchClinic(clinic);
+            recordAudit(clinic, 'startedBy');
             if (clinic.status === 'لم يبدأ بعد') {
                 clinic.status = determineAttendanceStatus(clinic.scheduled, nowTime);
             }
@@ -3960,7 +4044,7 @@ async function syncNowWithSharePoint(silent = false) {
                 clinic.arrival = clinic.scheduled || nowTime;
             }
             clinic.departure = nowTime;
-            touchClinic(clinic);
+            recordAudit(clinic, 'endedBy');
             clinic.bookingStatus = 'stopped';
             if (!clinic.note) {
                 clinic.note = 'انتهت العيادة';
@@ -3991,7 +4075,7 @@ async function syncNowWithSharePoint(silent = false) {
                 clinic.bookingStatus = 'open';
                 clinic.stopRequested = false;
                 clinic.note = '';
-                touchClinic(clinic);
+                recordAudit(clinic);
                 saveClinics();
                 renderAll();
                 triggerInstantSync();
@@ -4017,7 +4101,7 @@ async function syncNowWithSharePoint(silent = false) {
                 clinic.bookingStatus = 'stopped';
                 clinic.stopRequested = false;
                 clinic.note = reason || 'تم وقف الحجز';
-                touchClinic(clinic);
+                recordAudit(clinic);
                 saveClinics();
                 renderAll();
                 triggerInstantSync();
@@ -4493,6 +4577,7 @@ async function syncNowWithSharePoint(silent = false) {
                         </button>
                         ${hasStopReq ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold animate-pulse">🔔 طلب وقف من التمريض</span>` : ''}
                         ${clinic.note ? `<span class="text-[11px] font-bold text-slate-600 max-w-[190px] truncate" title="${clinic.note}">${clinic.note}</span>` : ''}
+                        ${renderAuditTrailHTML(clinic)}
                     </div>
                 ` : `
                     <div class="flex flex-col items-center gap-1.5">
@@ -4763,6 +4848,7 @@ async function syncNowWithSharePoint(silent = false) {
                                     ${clinic.note}
                                 </div>
                             ` : ''}
+                            ${renderAuditTrailHTML(clinic)}
                         </div>
 
                         <!-- Admin Footer Actions -->
@@ -5291,6 +5377,181 @@ async function syncNowWithSharePoint(silent = false) {
                 toast.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => toast.remove(), 300);
             }, 3500);
+        }
+
+        // ============================================================================
+        // 12. COMPACT HEADER DRAWER & CROSS-DEVICE AUTHENTICATION
+        // ============================================================================
+        function toggleHeaderDrawer() {
+            const drawer = document.getElementById('header-actions-drawer');
+            if (drawer) drawer.classList.toggle('is-collapsed');
+        }
+
+
+        function getCurrentUsername() {
+            try {
+                const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+                if (session && session.username) return String(session.username).trim();
+            } catch (e) {}
+            return currentRole === 'admin' ? 'إداري الحجز' : (currentRole === 'supervisor' ? 'مشرف' : 'تمريض');
+        }
+
+        function recordAudit(clinic, fieldName) {
+            if (!clinic) return;
+            const user = getCurrentUsername();
+            if (fieldName) clinic[fieldName] = user;
+            clinic.lastActionBy = user;
+            clinic.lastActionAt = getCurrentTimeHHMM();
+            touchClinic(clinic);
+        }
+
+        function renderAuditTrailHTML(clinic) {
+            if (currentRole !== 'supervisor') return '';
+            const items = [];
+            if (clinic.startedBy) items.push(`بدء العيادة: <strong class="text-emerald-700">${clinic.startedBy}</strong>`);
+            if (clinic.endedBy) items.push(`إنهاء العيادة: <strong class="text-rose-700">${clinic.endedBy}</strong>`);
+            if (clinic.stopRequestedBy) items.push(`طلب وقف حجز: <strong class="text-amber-700">${clinic.stopRequestedBy}</strong>`);
+            if (clinic.inquiryBy) items.push(`استفسار حالات: <strong class="text-sky-700">${clinic.inquiryBy}</strong>`);
+            if (clinic.lastActionBy && items.length === 0) {
+                items.push(`آخر تعديل: <strong class="text-slate-700">${clinic.lastActionBy}</strong>${clinic.lastActionAt ? ' (' + formatTime12Hour(clinic.lastActionAt) + ')' : ''}`);
+            }
+            if (!items.length) return '';
+            return `
+                <div class="mt-1.5 w-full text-right bg-indigo-50/80 border border-indigo-200/80 rounded-lg px-2 py-1 text-[10px] font-bold text-indigo-900 space-y-0.5">
+                    <div class="text-[9px] text-indigo-600 font-extrabold flex items-center gap-1">
+                        <i class="fa-solid fa-user-check"></i>
+                        <span>سجل الإجراءات (للمشرفين):</span>
+                    </div>
+                    ${items.map(i => `<div>• ${i}</div>`).join('')}
+                </div>
+            `;
+        }
+
+        function getAuthSyncUrl() {
+            return (sharePointConfig && sharePointConfig.syncUrl) || DEFAULT_SYNC_URL || '';
+        }
+
+        async function hashPassword(text) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function toggleAuthInviteField() {
+            const roleEl = document.getElementById('auth-role');
+            const wrapEl = document.getElementById('auth-invite-wrap');
+            if (!roleEl || !wrapEl) return;
+            wrapEl.classList.toggle('hidden', authMode !== 'register' || roleEl.value === 'nurse');
+        }
+
+        function toggleAuthMode(forceMode) {
+            authMode = forceMode || (authMode === 'register' ? 'login' : 'register');
+            const isReg = authMode === 'register';
+            document.getElementById('auth-title').textContent = isReg ? 'إنشاء حساب جديد — أول دخول' : 'تسجيل الدخول — عيادات الشروق';
+            document.getElementById('auth-role-wrap').classList.toggle('hidden', !isReg);
+            document.getElementById('auth-confirm-wrap').classList.toggle('hidden', !isReg);
+            document.getElementById('auth-password-confirm').required = isReg;
+            document.getElementById('auth-submit-btn').textContent = isReg ? 'حفظ الحساب والدخول' : 'دخول';
+            document.getElementById('auth-toggle-mode').textContent = isReg ? 'لدي حساب بالفعل؟ تسجيل دخول' : 'أول مرة؟ إنشاء حساب جديد';
+            document.getElementById('auth-error').classList.add('hidden');
+            toggleAuthInviteField();
+        }
+
+        function showAuthError(msg) {
+            const el = document.getElementById('auth-error');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+                function initAuthGate() {
+            const session = getSessionAuth_();
+            if (session && session.username && session.role) {
+                currentRole = session.role;
+                saveSettings();
+                updateUIForRole();
+                applyRoleVisibility();
+                renderAll();
+                return;
+            }
+            toggleAuthMode('login');
+            document.getElementById('auth-modal').classList.remove('hidden');
+        }
+
+        async function submitAuthForm(e) {
+            e.preventDefault();
+            const syncUrl = getAuthSyncUrl();
+            if (!syncUrl) {
+                return showAuthError('تعذر الاتصال بالخادم حالياً.');
+            }
+
+            const username = document.getElementById('auth-username').value.trim().toLowerCase();
+            const role = document.getElementById('auth-role').value;
+            const pass = document.getElementById('auth-password').value;
+            const confirmPass = document.getElementById('auth-password-confirm').value;
+            const inviteCode = document.getElementById('auth-invite-code').value.trim();
+
+            if (authMode === 'register' && pass !== confirmPass) {
+                return showAuthError('كلمة المرور وتأكيدها غير متطابقين.');
+            }
+
+            const btn = document.getElementById('auth-submit-btn');
+            btn.disabled = true;
+            btn.textContent = 'جاري التحقق...';
+
+            try {
+                const passHash = await hashPassword(pass);
+                const res = await fetch(syncUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: authMode === 'register' ? 'auth_register' : 'auth_login',
+                        username,
+                        role,
+                        password: pass,
+                        passHash,
+                        inviteCode
+                    })
+                });
+                const data = await res.json();
+                if (!data || !data.ok) {
+                    if (data && data.code === 'USER_EXISTS') {
+                        toggleAuthMode('login');
+                    }
+                    return showAuthError((data && data.error) || 'فشل التحقق، حاول مرة أخرى.');
+                }
+
+                const resolvedRole = String(data.role || role || 'nurse').toLowerCase();
+                localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({
+                    username: data.username,
+                    role: resolvedRole,
+                    allowedRole: resolvedRole
+                }));
+                currentRole = resolvedRole;
+                saveSettings();
+                updateUIForRole();
+                applyRoleVisibility();
+                renderAll();
+                document.getElementById('auth-modal').classList.add('hidden');
+                showToast(
+                    data.isNewUser
+                        ? `تم إنشاء الحساب وتسجيله في الشيت — مرحباً ${data.username}`
+                        : `مرحباً ${data.username} — تم الدخول بنجاح`,
+                    'success'
+                );
+            } catch (err) {
+                showAuthError('تعذر الاتصال بالخادم حالياً.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = authMode === 'register' ? 'حفظ الحساب والدخول' : 'دخول';
+            }
+        }
+
+        function logoutCurrentUser() {
+            localStorage.removeItem(AUTH_SESSION_KEY);
+            document.getElementById('auth-password').value = '';
+            document.getElementById('auth-password-confirm').value = '';
+            document.getElementById('auth-error').classList.add('hidden');
+            toggleAuthMode('login');
+            document.getElementById('auth-modal').classList.remove('hidden');
         }
     </script>
 </body>
