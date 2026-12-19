@@ -2574,8 +2574,8 @@
         let currentRole = 'admin'; // 'admin' or 'nurse'
         let currentView = 'table'; // 'table' or 'cards'
         let pinLocked = false;
-        const ADMIN_PIN = '2627';
-        const SUPERVISOR_PIN = 'drtarek27';
+        const ADMIN_PIN = '202627';
+        const SUPERVISOR_PIN = 'drtarek@27';
         let pinModalTargetRole = 'admin';
         let activeStopClinicId = null;
         let activeNurseReqClinicId = null;
@@ -3587,7 +3587,47 @@ async function syncNowWithSharePoint(silent = false) {
         // ============================================================================
         // 5. ROLE-BASED ACCESS CONTROL (ADMIN vs NURSE) & PIN LOCK
         // ============================================================================
+                function getSessionAuth_() {
+            try {
+                return JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function applyRoleVisibility() {
+            const session = getSessionAuth_();
+            const allowedRole = (session && (session.allowedRole || session.role)) || currentRole;
+
+            const btnAdmin = document.getElementById('btn-role-admin');
+            const btnNurse = document.getElementById('btn-role-nurse');
+            const btnSupervisor = document.getElementById('btn-role-supervisor');
+            if (!btnAdmin || !btnNurse || !btnSupervisor) return;
+
+            if (allowedRole === 'supervisor') {
+                btnAdmin.classList.remove('hidden');
+                btnNurse.classList.remove('hidden');
+                btnSupervisor.classList.remove('hidden');
+            } else if (allowedRole === 'admin') {
+                btnAdmin.classList.remove('hidden');
+                btnNurse.classList.add('hidden');
+                btnSupervisor.classList.add('hidden');
+            } else {
+                btnAdmin.classList.add('hidden');
+                btnNurse.classList.remove('hidden');
+                btnSupervisor.classList.add('hidden');
+            }
+        }
+
         function switchRole(role) {
+            const session = getSessionAuth_();
+            const allowedRole = (session && (session.allowedRole || session.role)) || currentRole;
+
+            if (allowedRole !== 'supervisor' && role !== allowedRole) {
+                showToast('غير مسموح لك بالانتقال إلى هذه الخانة', 'error');
+                return;
+            }
+
             if (role === 'supervisor' && currentRole !== 'supervisor') {
                 pinModalTargetRole = 'supervisor';
                 document.getElementById('pin-modal-title').innerHTML = '<i class="fa-solid fa-user-tie text-indigo-300"></i> <span>كلمة سر المشرفين</span>';
@@ -3617,6 +3657,7 @@ async function syncNowWithSharePoint(silent = false) {
             currentRole = role;
             saveSettings();
             updateUIForRole();
+            applyRoleVisibility();
             renderAll();
 
             if (role === 'nurse') {
@@ -3662,6 +3703,7 @@ async function syncNowWithSharePoint(silent = false) {
                 nurseBanner.classList.remove('hidden');
                 adminElements.forEach(el => el.classList.add('hidden'));
             }
+            applyRoleVisibility();
         }
 
         function openPinModal() {
@@ -3674,7 +3716,7 @@ async function syncNowWithSharePoint(silent = false) {
             document.getElementById('pin-actions-config').classList.remove('hidden');
             
             const toggleBtn = document.getElementById('btn-toggle-pin-lock');
-            toggleBtn.textContent = pinLocked ? 'إلغاء قفل الرمز السري' : 'تفعيل قفل الرمز السري';
+            toggleBtn.textContent = pinLocked ? 'إلغاء قفل الرمز السري' : 'تفعيل قفل الرمز السري (****)';
             toggleBtn.className = pinLocked 
                 ? 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition'
                 : 'w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold transition';
@@ -3715,7 +3757,7 @@ async function syncNowWithSharePoint(silent = false) {
                 closePinModal();
                 showToast('تم فتح وضع إداري الحجز بنجاح', 'success');
             } else {
-                showToast('الرمز السري غير صحيح! ', 'error');
+                showToast('الرمز السري غير صحيح! الرمز الافتراضي هو ****', 'error');
             }
         }
 
@@ -3723,14 +3765,14 @@ async function syncNowWithSharePoint(silent = false) {
             if (pinLocked) {
                 const val = document.getElementById('pin-code-input').value.trim();
                 if (val !== ADMIN_PIN) {
-                    showToast('أدخل الرمز السري الصحيح لإلغاء القفل', 'error');
+                    showToast('أدخل الرمز السري الصحيح (****) لإلغاء القفل', 'error');
                     return;
                 }
                 pinLocked = false;
                 showToast('تم إلغاء قفل الرمز السري', 'info');
             } else {
                 pinLocked = true;
-                showToast('تم تفعيل قفل الرمز السري لحماية وضع الإدارة', 'success');
+                showToast('تم تفعيل قفل الرمز السري (****) لحماية وضع الإدارة', 'success');
             }
             saveSettings();
             updateUIForRole();
@@ -5420,12 +5462,13 @@ async function syncNowWithSharePoint(silent = false) {
             el.classList.remove('hidden');
         }
 
-        function initAuthGate() {
-            const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+                function initAuthGate() {
+            const session = getSessionAuth_();
             if (session && session.username && session.role) {
                 currentRole = session.role;
                 saveSettings();
                 updateUIForRole();
+                applyRoleVisibility();
                 renderAll();
                 return;
             }
@@ -5463,22 +5506,37 @@ async function syncNowWithSharePoint(silent = false) {
                         action: authMode === 'register' ? 'auth_register' : 'auth_login',
                         username,
                         role,
+                        password: pass,
                         passHash,
                         inviteCode
                     })
                 });
                 const data = await res.json();
                 if (!data || !data.ok) {
+                    if (data && data.code === 'USER_EXISTS') {
+                        toggleAuthMode('login');
+                    }
                     return showAuthError((data && data.error) || 'فشل التحقق، حاول مرة أخرى.');
                 }
 
-                localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ username: data.username, role: data.role }));
-                currentRole = data.role;
+                const resolvedRole = String(data.role || role || 'nurse').toLowerCase();
+                localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({
+                    username: data.username,
+                    role: resolvedRole,
+                    allowedRole: resolvedRole
+                }));
+                currentRole = resolvedRole;
                 saveSettings();
                 updateUIForRole();
+                applyRoleVisibility();
                 renderAll();
                 document.getElementById('auth-modal').classList.add('hidden');
-                showToast(`مرحباً ${data.username} — تم الدخول بنجاح`, 'success');
+                showToast(
+                    data.isNewUser
+                        ? `تم إنشاء الحساب وتسجيله في الشيت — مرحباً ${data.username}`
+                        : `مرحباً ${data.username} — تم الدخول بنجاح`,
+                    'success'
+                );
             } catch (err) {
                 showAuthError('تعذر الاتصال بالخادم حالياً.');
             } finally {
