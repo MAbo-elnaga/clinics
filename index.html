@@ -2844,6 +2844,35 @@
         }
 
         let lastClearedAt = 0;
+        let activeBatchId = localStorage.getItem('shorouk_active_batch_id') || '';
+        let activeServerDate = localStorage.getItem('shorouk_active_server_date') || '';
+
+        function setActiveBatchMeta(batchId, serverDate) {
+            if (batchId !== undefined && batchId !== null) {
+                activeBatchId = String(batchId);
+                try { localStorage.setItem('shorouk_active_batch_id', activeBatchId); } catch (e) {}
+            }
+            if (serverDate) {
+                activeServerDate = String(serverDate);
+                try { localStorage.setItem('shorouk_active_server_date', activeServerDate); } catch (e) {}
+            }
+        }
+
+        function handleStaleBatchFromServer(data) {
+            const newBatch = String((data && data.activeBatch) || '');
+            const newDate = String((data && data.activeDate) || getTodayDateISO());
+            setActiveBatchMeta(newBatch, newDate);
+            clinics = [];
+            lastImportedAt = 0;
+            lastNotifiedFingerprint = '';
+            saveClinics();
+            const badgeEl = document.getElementById('selected-date-badge');
+            if (badgeEl && newDate) badgeEl.textContent = newDate;
+            populateSpecialtiesDropdown();
+            resetFilters();
+            renderAll();
+            showToast('تم تحديث جدول اليوم من الإدارة — جاري سحب أحدث بيانات...', 'warning');
+        }
 
         function applyRemoteClearAll(clearTs = 0) {
             const ts = Number(clearTs || Date.now()) || Date.now();
@@ -2851,6 +2880,7 @@
             clinics = [];
             lastImportedAt = 0;
             lastNotifiedFingerprint = '';
+            setActiveBatchMeta('', getTodayDateISO());
             const badgeEl = document.getElementById('selected-date-badge');
             if (badgeEl) {
                 badgeEl.textContent = getTodayDateISO();
@@ -3319,11 +3349,31 @@
                 const res = await fetch(sharePointConfig.syncUrl, { method: 'GET' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json().catch(() => null);
+                if (data && (data.code === 'STALE_BATCH' || data.stale === true)) {
+                    handleStaleBatchFromServer(data);
+                    isSyncingNow = false;
+                    await pullLatestFromSheet(true);
+                    return;
+                }
+                if (data && data.activeBatch) {
+                    setActiveBatchMeta(data.activeBatch, data.activeDate || activeServerDate);
+                }
                 const rows = Array.isArray(data) ? data : (data && (data.clinics || data.rows || data.data));
                 const recentlyImported = (Date.now() - lastImportedAt) < 120000;
                 const recentlyCleared = (Date.now() - lastClearedAt) < 15000;
                 const remoteClearedAt = Number((data && data.clearedAt) || 0) || 0;
                 const latestLocalTs = clinics.reduce((m, c) => Math.max(m, Number(c.lastUpdated || 0) || 0), 0);
+                const serverBatch = (data && data.activeBatch) ? String(data.activeBatch) : '';
+                const serverDate = (data && data.activeDate) ? String(data.activeDate) : '';
+                const batchChanged = Boolean(serverBatch && activeBatchId && serverBatch !== activeBatchId);
+                if (batchChanged && !recentlyImported) {
+                    clinics = [];
+                    saveClinics();
+                    lastNotifiedFingerprint = '';
+                }
+                if (serverBatch || serverDate) {
+                    setActiveBatchMeta(serverBatch || activeBatchId, serverDate || activeServerDate);
+                }
                 const serverExplicitlyCleared = (data && (data.action === 'clear_all' || data.cleared === true)) || (remoteClearedAt > 0 && remoteClearedAt >= latestLocalTs && !recentlyImported);
 
                 if (serverExplicitlyCleared) {
@@ -3373,6 +3423,7 @@ async function pushReplaceAllToSheet(listToPush, importTs) {
                     body: JSON.stringify({
                         action: 'replace_all',
                         importedAt: importTs || Date.now(),
+                        batchId: String(importTs || Date.now()),
                         clearedAt: 0,
                         activeDate: document.getElementById('selected-date-badge').textContent,
                         sharePointUrl: sharePointConfig.fileUrl,
@@ -3380,6 +3431,7 @@ async function pushReplaceAllToSheet(listToPush, importTs) {
                     })
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
+                setActiveBatchMeta(String(importTs || Date.now()), document.getElementById('selected-date-badge').textContent);
                 sharePointConfig.lastSyncAt = getCurrentTimeHHMM();
                 saveSettings();
                 updateSyncBadgeUI('ok');
@@ -3414,6 +3466,7 @@ async function syncNowWithSharePoint(silent = false) {
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         action: 'sync_bidirectional',
+                        batchId: activeBatchId,
                         activeDate: document.getElementById('selected-date-badge').textContent,
                         sharePointUrl: sharePointConfig.fileUrl,
                         clinics: (() => {
@@ -5158,13 +5211,15 @@ async function syncNowWithSharePoint(silent = false) {
                 }
 
                 const imported = rows.map((row, idx) => {
-                    const doctor = row['الطبيب'] || row['اسم الطبيب'] || row['Doctor'] || '';
-                    const specialty = row['التخصص'] || row['Specialty'] || 'عام';
-                    const status = row['الحالة'] || row['Status'] || 'لم يبدأ بعد';
-                    const scheduled = parseExcelTime(row['موعد العيادة'] || row['Scheduled']);
-                    const arrival = parseExcelTime(row['موعد الحضور (بدء)'] || row['موعد الحضور'] || row['Arrival']);
-                    const departure = parseExcelTime(row['موعد الانصراف (انتهاء)'] || row['موعد الانصراف'] || row['Departure']);
-                    const rawBooking = String(row['موقف الحجز'] || '').trim();
+                    const doctor = row['الطبيب'] || row['اسم الطبيب'] || row['Doctor'] || row['doctor'] || '';
+                    const specialty = row['التخصص'] || row['Specialty'] || row['specialty'] || 'عام';
+                    const rawStatus = row['الحالة'] || row['Status'] || row['status'] || '';
+                    const nurseOrStatus = String(row['التمريض / الحالة'] || row['التمريض'] || '').trim();
+                    const status = rawStatus || (nurseOrStatus === 'معتذر' ? 'اعتذار مسبق' : 'لم يبدأ بعد');
+                    const scheduled = parseExcelTime(row['موعد العيادة'] || row['ساعة البداية'] || row['Scheduled'] || row['scheduled']);
+                    const arrival = parseExcelTime(row['موعد الحضور (بدء)'] || row['موعد الحضور'] || row['Arrival'] || row['arrival']);
+                    const departure = parseExcelTime(row['موعد الانصراف (انتهاء)'] || row['موعد الانصراف'] || row['Departure'] || row['departure']);
+                    const rawBooking = String(row['موقف الحجز'] || row['bookingStatus'] || '').trim();
                     const totalCount = parseInt(row['العدد الإجمالي'], 10) || 0;
                     const seenCount = parseInt(row['كشف على كام'], 10) || 0;
                     const remainingCount = row['باقي كام'] !== '' && row['باقي كام'] !== undefined
